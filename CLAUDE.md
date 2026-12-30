@@ -30,6 +30,13 @@
 - 로봇의 EEPROM·플래시에 쓰는 보정(조향 설정 쓰기)은 넣지 않는다 — 로봇 자체 설정을 영구히 바꾼다.
 - 실물로 확인할 것(기종마다): 조향 +값이 오른쪽인지, 앞바퀴가 움직이는 최소 조향값(→ STEP), 같은 로봇이 매번 같은 쪽으로 같은 만큼 휘는지(매번 다르면 영점은 소용없다 → 사용자에게 먼저 알릴 것), 속도 300·400·500 에서 같은 영점이 맞는지.
 
+## AI 연구실 (2026-12-30 추가, 실물 미검증)
+- `ai.html`(kit appId `c10`): 무선 카메라(눈)와 마이크(귀)를 화면에서 가르치고 그것으로 운전한다. 자세한 것·규격·시험 수치는 `docs/AI_LAB.md`.
+- 알티노 IP카메라는 http 가 아니다: TCP 80 에 `FF` 를 보낼 때마다 `[길이 4바이트 LE][JPEG]`. 와이파이는 USB 시리얼 115200 `SET_WIFI_INFO:이름/암호`. 근거는 새온 OrchestraCameraServer 2.6.0 디컴파일.
+- 카메라 받기는 `js/ai/cam.js` 한 곳. 앱은 `AltinoCam.kt`, PC 는 `tools/serve.mjs` 의 `/cam`(localhost·사설 IP 만).
+- 귀의 스펙트로그램은 창 2048·간격 1024 여야 한다(바꾸면 정확도가 무너진다).
+- 브라우저에서 진짜 로봇 연결(Web Bluetooth)은 kit 옵션 `webBle` 를 켠 이 화면만.
+
 ## 아직 모르는 것 (점검 화면으로 확인)
 - classic: 최저 구동 속도, 받는 체크섬 방식(센서는 읽힌다), 조향 배율 1.75(`kit.js STEER_GAIN_CLASSIC`)가 알맞은지. lite 프레임은 실물 미검증.
 - 캠프 로봇이 어느 기종인지(새온에 확인). 세 기종 모두 동작해야 한다.
@@ -40,9 +47,9 @@
 - 로봇은 `kit` 으로만. 직접 setInterval 로 프레임을 보내지 않는다. 화면은 스크롤하지 않는다(누르는 버튼이 스크롤 상자 안에 있으면 터치가 끊긴다).
 - 경기장 공용: `webapp/js/camp.js`(단계·기회·타이머·심판 버튼, 기록, 설정), 디자인 `webapp/css/camp.css`
 - kit appId: 수업 `tNN`, 캠프 `cNN`(c00 홈, c01~c05 경기장, c09 점검)
-- 시험: `node tests/camp.mjs`, `node tests/probe.mjs`, `node tests/frames.mjs` 가 모두 통과해야 올린다.
+- 시험: `node tests/camp.mjs`, `node tests/probe.mjs`, `node tests/frames.mjs`, `node tests/ai.mjs` 가 모두 통과해야 올린다.
 - `main` 에 올리면 APK 가 Releases 로 나간다 → 태블릿이 업데이트로 받는다. 시험용은 다른 브랜치(Artifacts).
-- 시연용 웹 버전: `main` 의 `webapp/` 이 바뀌면 `.github/workflows/pages.yml` 이 GitHub Pages(https://i20091119-ai.github.io/altino/)에 올린다. 브라우저에서는 가짜 로봇으로만 동작한다(실제 연결 없음). 2026-11-21 사용자가 주소가 열리는 것을 확인.
+- 시연용 웹 버전: `main` 의 `webapp/` 이 바뀌면 `.github/workflows/pages.yml` 이 GitHub Pages(https://i20091119-ai.github.io/altino/)에 올린다. 브라우저에서는 가짜 로봇으로만 동작한다(실제 연결 없음. AI 연구실만 예외 — PC 크롬 블루투스). 2026-11-21 사용자가 주소가 열리는 것을 확인.
 - 사용자 지시(2026-11-17): 시험 세 개와 브랜치 APK 빌드가 통과하면 묻지 않고 PR 을 main 에 합치고, Release 번호를 알린다.
 
 ## 사용 환경

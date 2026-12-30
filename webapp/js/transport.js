@@ -198,5 +198,46 @@ AndroidBridgeTransport._all = new Set();
 AndroidBridgeTransport._active = null;
 AndroidBridgeTransport._installed = false;
 
-const AltinoTransport = { WebSocketTransport, WebSerialTransport, AndroidBridgeTransport, MockTransport };
+// ---- 4) Web Bluetooth (PC·안드로이드 크롬에서 앱 없이 진짜 로봇에 연결) ----
+// 앱(AltinoBle.kt)과 같은 ISSC 투명 UART 를 쓴다. https 또는 localhost 에서만 되고, 기기 고르기 창은 사람이 버튼을 눌렀을 때만 뜬다.
+// 실물 미검증(2026-12-30). 지금은 AI 연구실(ai.html)만 쓴다 — kit 옵션 webBle.
+class WebBluetoothTransport extends BaseTransport {
+  constructor() { super(); this.dev = null; this.w = null; this.pending = null; this.writing = false; this.want = false; }
+  static get supported() { return typeof navigator !== 'undefined' && !!navigator.bluetooth; }
+  async pick() {
+    const S = WebBluetoothTransport.SVC;
+    this.dev = await navigator.bluetooth.requestDevice({ filters: ['ALTINO', 'Altino', 'RN4678', 'RNBT'].map(namePrefix => ({ namePrefix })), optionalServices: [S] });
+    this.dev.addEventListener('gattserverdisconnected', () => { this.w = null; this.connected = false; if (this.want) this._retry(1); else this._emit('status', 'disconnected'); });
+    return this.dev;
+  }
+  state() { return { connected: this.connected, address: this.dev ? 'web:' + this.dev.id : '', name: (this.dev && this.dev.name) || '' }; }
+  async connect() { this.want = true; this._emit('status', 'connecting'); try { await this._open(); } catch (e) { this.want = false; this._emit('status', 'error:' + (e && e.message || e)); throw e; } }
+  async _open() {
+    const C = WebBluetoothTransport, g = await this.dev.gatt.connect(), s = await g.getPrimaryService(C.SVC);
+    const n = await s.getCharacteristic(C.NOTIFY), w = await s.getCharacteristic(C.WRITE);
+    n.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; this._emit('data', new Uint8Array(v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength))); });
+    await n.startNotifications();
+    const P = window.AltinoProtocol; let saved = null; try { saved = localStorage.getItem('altino.model.' + this.state().address); } catch (e) {}
+    if (P) { if (P.MODELS.includes(saved)) P.setModel(saved); else P.setModelFromName(this.dev.name); }
+    this.w = w; this.connected = true; this._emit('status', 'connected');
+  }
+  async _retry(n) {
+    this._emit('status', 'reconnecting:' + n);
+    await new Promise(r => setTimeout(r, Math.min(8000, 700 * n))); if (!this.want || this.connected) return;
+    try { await this._open(); } catch (e) { if (this.want) this._retry(n + 1); }
+  }
+  // 앞 쓰기가 끝나기 전에 온 프레임은 최신 것 하나만 남긴다. 라이트(22바이트)는 앱과 똑같이 14+8 로 나눈다.
+  async send(u8) {
+    this.pending = u8; if (this.writing) return; this.writing = true;
+    try { while (this.pending && this.w) { const f = this.pending; this.pending = null;
+      for (const p of (f.length === 22 ? [f.slice(0, 14), f.slice(14)] : [f])) { if (!this.w) break; await (this.w.properties.writeWithoutResponse ? this.w.writeValueWithoutResponse(p) : this.w.writeValue(p)); } } }
+    catch (e) {} finally { this.writing = false; }
+  }
+  async disconnect() { this.want = false; this.connected = false; try { this.dev.gatt.disconnect(); } catch (e) {} this.w = null; }
+}
+WebBluetoothTransport.SVC = '49535343-fe7d-4ae5-8fa9-9fafd205e455';
+WebBluetoothTransport.WRITE = '49535343-8841-43f4-a8d4-ecbe34729bb3';
+WebBluetoothTransport.NOTIFY = '49535343-1e4d-4bd9-ba61-23c647249616';
+
+const AltinoTransport = { WebSocketTransport, WebSerialTransport, AndroidBridgeTransport, MockTransport, WebBluetoothTransport };
 if (typeof window !== 'undefined') window.AltinoTransport = AltinoTransport;

@@ -208,7 +208,7 @@
       if (te) { te.style.display = tn ? '' : 'none'; te.textContent = '👥 ' + tn; }
       const r = $('kitRobot');
       if (r) {
-        if (!T.AndroidBridgeTransport.supported) r.textContent = '데모';
+        if (!T.AndroidBridgeTransport.supported) { const ws = webState(); r.textContent = ws.name ? stickerCode(ws.name, ws.address) : '데모'; }
         else { try { const st = new T.AndroidBridgeTransport().state(); r.textContent = st.address ? stickerCode(st.name, st.address) : '–'; } catch (e) { r.textContent = '–'; } }
       }
     }
@@ -261,7 +261,7 @@
     // ── 직진 영점 ────────────────────────────────────────────────────
     let trimVal = 0, trimAddr = '', trimLocked = false;
     const trimX = { off: false, bias: 0, fw: false };        // 점검 화면에서만 바꾸는 값(저장하지 않는다 — 화면을 나가면 사라진다)
-    const robotAddr = () => { try { return T.AndroidBridgeTransport.supported ? (new T.AndroidBridgeTransport().state().address || '') : ''; } catch (e) { return ''; } };
+    const robotAddr = () => { try { return T.AndroidBridgeTransport.supported ? (new T.AndroidBridgeTransport().state().address || '') : (webState().address || ''); } catch (e) { return ''; } };
     function trimLoad() {                                    // 지금 로봇의 값을 읽는다(로봇을 바꾸면 그 로봇의 값). 주소가 없으면 0
       trimAddr = robotAddr();
       const v = trimAddr ? Math.round(Number(raw.get('altino.trim.' + trimAddr))) : 0;
@@ -303,7 +303,7 @@
     }
     function probeModel() {
       const N = probe.order.length;
-      if (!N || probe.stage >= N || !probe.at || !transport || !transport.connected || !T.AndroidBridgeTransport.supported) return;
+      if (!N || probe.stage >= N || !probe.at || !transport || !transport.connected || !(T.AndroidBridgeTransport.supported || webState().address)) return;
       const addr = () => { try { return transport.state().address || ''; } catch (e) { return ''; } };
       if (debug.rxFrames > probe.base) {            // 답이 왔다 → 이 기종이 맞다
         try { localStorage.setItem('altino.model.' + addr(), P.getModel()); } catch (e) {}
@@ -487,8 +487,20 @@
       }
     }
 
+    // ── 브라우저에서 진짜 로봇(Web Bluetooth) — webBle 옵션을 켠 화면만. 고르기를 취소하면 가짜 로봇 그대로 ──
+    function webState() { return T.WebBluetoothTransport && transport instanceof T.WebBluetoothTransport ? transport.state() : {}; }
+    async function connectWeb() {
+      const t = new T.WebBluetoothTransport();
+      try { await t.pick(); } catch (e) { toast('로봇을 고르지 않았어요'); return; }
+      panic();
+      try { await transport.disconnect(); } catch (e) {}
+      transport = t; lastRxAt = 0; assembler.buf = []; wire(t);
+      try { await t.connect(); } catch (e) { toast('⚠ 연결하지 못했어요 — 로봇 전원을 보고 다시 눌러 주세요', 3500); }
+    }
+
     // ── 연결창 (1:1 짝 잠금) ──────────────────────────────────────────
     function openConnect() {
+      if (!T.AndroidBridgeTransport.supported && o.webBle && T.WebBluetoothTransport.supported) { connectWeb(); return; }
       if (!T.AndroidBridgeTransport.supported) { toast('브라우저에서는 가짜 로봇(데모)으로 동작해요'); return; }
       let ov = $('kitScan');
       if (!ov) {
@@ -572,7 +584,7 @@
       openConnect, stickerCode, josa,
       debug, trim,
       rawFrames(fn) { rawFn = (typeof fn === 'function') ? fn : null; },
-      robotInfo: () => { try { return T.AndroidBridgeTransport.supported ? new T.AndroidBridgeTransport().state() : { name: '가짜 로봇(브라우저)', address: '', connected: true }; } catch (e) { return {}; } },
+      robotInfo: () => { try { return T.AndroidBridgeTransport.supported ? new T.AndroidBridgeTransport().state() : (webState().address ? webState() : { name: '가짜 로봇(브라우저)', address: '', connected: true }); } catch (e) { return {}; } },
     };
     window.__altinoKit = api;          // 시험 도구가 들여다보는 창구(앱에서 쓰지 말 것)
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

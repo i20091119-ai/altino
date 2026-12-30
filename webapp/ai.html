@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<script src="js/fit.js"></script>
+<title>알티노 AI 연구실 — 눈과 귀 가르치기</title>
+<link rel="stylesheet" href="css/camp.css" />
+<style>
+  .stage{grid-template-columns:392px 1fr}
+  .senses{gap:9px}
+  .cam{position:relative;width:100%;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#1d2440;flex:none}
+  .cam canvas{width:100%;height:100%;display:block}
+  .cam .msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:16px;line-height:1.5}
+  .cam .cut{position:absolute;top:0;bottom:0;left:12.5%;right:12.5%;border:2px dashed rgba(255,255,255,.55);border-radius:10px;pointer-events:none}
+  .seen{display:grid;grid-template-columns:52px 1fr auto;gap:10px;align-items:center;background:var(--tint);border-radius:16px;padding:8px 12px}
+  .seen .ic{font-size:1.8rem;text-align:center}
+  .seen .nm{font-size:1.15rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .seen .pc{font-size:1rem;color:var(--mut);font-variant-numeric:tabular-nums}
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--tint);border-radius:16px;padding:5px;flex:none}
+  .tabs button{border:0;background:transparent;font-family:inherit;font-weight:700;font-size:1.02rem;color:var(--mut);padding:11px 4px;border-radius:12px}
+  .tabs button.on{background:var(--theme);color:#fff}
+  .panel{flex:1;min-height:0;display:flex;flex-direction:column;gap:11px}
+  .cls{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:10px;flex:1;min-height:0}
+  .cl{border:2px solid var(--line);border-radius:18px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;justify-content:space-between;background:#fff;min-width:0}
+  .cl.hit{border-color:var(--theme);background:var(--tint)}
+  .cl.on{border-color:var(--coral);box-shadow:0 0 0 3px rgba(255,111,125,.2)}
+  .cl .top{display:flex;gap:8px;align-items:center}
+  .cl .top span{font-size:1.7rem;line-height:1;flex:none}
+  .cl input,.cl select{width:100%;min-width:0;padding:7px 9px;font-weight:700}
+  .cl .fix{font-size:.86rem;color:var(--mut);line-height:1.35}
+  .cl .ct{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--mut)}
+  .cl .ct b{color:var(--ink);font-size:1.05rem}
+  .cl .del{border:0;background:none;color:var(--mut);font-family:inherit;font-size:.85rem;text-decoration:underline;padding:6px 0 6px 12px}
+  .cl .teach{width:100%;padding:11px 4px;font-size:.98rem;touch-action:none}
+  .trainrow{display:flex;gap:14px;align-items:center;flex:none;background:var(--tint);border-radius:18px;padding:10px 14px}
+  .trainrow .say{font-size:.95rem;line-height:1.4}
+  .src{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .src .box{border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:9px;min-width:0}
+  .src .box.on{border-color:var(--theme);background:var(--tint)}
+  .src h3{margin:0;font-size:1.05rem}
+  .src select,.src input{width:100%;min-width:0}
+  .src .btn{margin-top:auto}
+  .err{color:#c0392b;font-size:.95rem;line-height:1.45;min-height:1.4em;margin:0}
+  .drive{display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0}
+  .drive>div{display:flex;flex-direction:column;gap:12px;min-height:0}
+  .cmdbox{align-items:center;justify-content:center;text-align:center;background:var(--tint);border-radius:22px;padding:14px}
+  .cmd{font-size:5rem;line-height:1;color:var(--theme)}
+  .cmdNm{font-size:1.4rem;font-weight:700}
+  .set{display:grid;grid-template-columns:92px 1fr 74px;gap:10px;align-items:center;font-size:.95rem}
+  .seg button{padding:10px 13px}
+  .log{flex:1;min-height:0;overflow:hidden;font-size:.9rem;line-height:1.7;color:var(--mut)}
+</style>
+</head>
+<body data-arena="c05">
+
+<div class="topbar">
+  <div class="row">
+    <a class="back" href="index.html">← 캠프 홈</a>
+    <h1>알티노 AI 연구실 <span style="font-size:.85rem;font-weight:500;opacity:.9">눈과 귀를 가르쳐서 운전하기</span></h1>
+  </div>
+  <div id="kitBar"></div>
+</div>
+
+<div class="stage">
+  <section class="card senses">
+    <h2>👁 알티노의 눈 <span class="lead" id="camInfo" style="margin-left:auto;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></h2>
+    <div class="cam"><canvas id="view"></canvas><div class="cut"></div><div class="msg" id="camMsg">[① 연결]에서 카메라를 골라 주세요</div></div>
+    <div class="seen"><div class="ic" id="eyeIc">–</div><div style="min-width:0"><div class="nm" id="eyeNm">아직 몰라요</div><div class="bar"><i id="eyeBar"></i></div></div><div class="pc" id="eyePc"></div></div>
+    <h2>👂 알티노의 귀 <span class="lead" id="micInfo" style="margin-left:auto">마이크 꺼짐</span></h2>
+    <div class="bar" title="소리 크기"><i id="micBar"></i></div>
+    <div class="seen"><div class="ic" id="earIc">–</div><div style="min-width:0"><div class="nm" id="earNm">아직 몰라요</div><div class="bar"><i id="earBar"></i></div></div><div class="pc" id="earPc"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" id="tabs">
+      <button data-t="link">① 연결</button><button data-t="eye">② 눈 가르치기</button><button data-t="ear">③ 귀 가르치기</button><button data-t="drive">④ 운전</button>
+    </div>
+
+    <div class="panel" id="p-link">
+      <h2>📷 카메라 고르기</h2>
+      <div class="src">
+        <div class="box" id="s-net"><h3>무선 카메라</h3><p class="lead">알티노 IP카메라예요. 카메라와 이 기기를 같은 와이파이에 연결하고 주소를 적어요.</p>
+          <input id="netUrl" type="text" inputmode="url" autocomplete="off" placeholder="예: 192.168.0.119" /><button class="btn" id="netGo">무선 카메라 켜기</button><button class="btn ghost sm" id="wifiOpen" style="margin-top:0">처음이면 와이파이 넣기</button></div>
+        <div class="box" id="s-device"><h3>이 기기 카메라</h3><p class="lead">태블릿·노트북 카메라나, 새온 카메라서버의 Softcam처럼 웹캠으로 잡히는 카메라예요.</p>
+          <select id="devSel"><option value="">뒤쪽 카메라</option><option value="user">앞쪽 카메라</option></select><button class="btn" id="devGo">이 카메라 켜기</button></div>
+        <div class="box" id="s-screen"><h3>창 나누기</h3><p class="lead">카메라 그림이 다른 프로그램에 보일 때, 그 창을 나눠 받아요. PC 크롬에서만 돼요.</p>
+          <button class="btn" id="scrGo">창 고르기</button></div>
+      </div>
+      <p class="err" id="camErr" role="alert"></p>
+      <div class="set" style="grid-template-columns:80px 1fr 56px auto auto"><span>그림 확대</span><input id="zoom" type="range" min="1" max="4" step="0.1" value="1" aria-label="그림 확대" /><b id="zoomV">1.0배</b><button class="chip" id="flipH" style="font-family:inherit;color:inherit">↔ 좌우 뒤집기</button><button class="chip" id="flipV" style="font-family:inherit;color:inherit">↕ 위아래 뒤집기</button></div>
+      <h2 style="margin-top:8px">🎤 마이크</h2>
+      <div class="row"><button class="btn mint" id="micGo">마이크 켜기</button><p class="lead" id="micSay">소리는 이 기기 안에서만 쓰고 저장하거나 보내지 않아요. 배운 특징값만 기기에 남아요.</p></div>
+      <h2 style="margin-top:8px">🚗 로봇</h2>
+      <div class="row"><button class="btn sky" id="botGo">알티노 연결하기</button><p class="lead" id="botSay"></p></div>
+    </div>
+
+    <div class="panel hidden" id="p-eye">
+      <p class="lead">보여 줄 것을 카메라 점선 안에 두고 버튼을 꾹 눌러요. 거리와 각도를 바꿔 가며 칸마다 20장쯤이 좋아요.</p>
+      <div class="cls" id="eyeCls"></div>
+      <div class="trainrow"><button class="btn mint" id="eyeTrain">🧠 눈 학습 시작</button><div class="grow"><div class="say" id="eyeSay"></div><div class="bar"><i id="eyeProg"></i></div></div></div>
+    </div>
+
+    <div class="panel hidden" id="p-ear">
+      <p class="lead">칸의 버튼을 켜고 같은 말을 또박또박 10번쯤 되풀이해요. 한 번 말할 때마다 하나씩 늘어나요.</p>
+      <div class="cls" id="earCls"></div>
+      <div class="trainrow"><button class="btn mint" id="earTrain">🧠 귀 학습 시작</button><div class="grow"><div class="say" id="earSay"></div><div class="bar"><i id="earProg"></i></div></div></div>
+    </div>
+
+    <div class="panel hidden" id="p-drive">
+      <div class="row"><b>무엇으로 운전할까요?</b><div class="seg" id="mode"><button data-m="eye">👁 눈</button><button data-m="ear">👂 귀</button><button data-m="both">👁👂 둘 다</button></div></div>
+      <p class="lead" id="modeSay"></p>
+      <div class="drive">
+        <div class="cmdbox"><div class="cmd" id="cmd">■</div><div class="cmdNm" id="cmdNm">멈춤</div><div class="lead" id="cmdWhy"></div>
+          <button id="start" class="btn big">▶ 운전 시작</button><button id="stop" class="btn big coral hidden">■ 멈춰</button></div>
+        <div>
+          <div class="set"><span>빠르기</span><input id="spd" type="range" min="300" max="500" step="50" /><b id="spdV"></b></div>
+          <div class="set"><span>말 한 번에</span><input id="hold" type="range" min="1" max="5" step="0.5" /><b id="holdV"></b></div>
+          <div class="set"><span>눈 확신</span><input id="conf" type="range" min="50" max="95" step="5" /><b id="confV"></b></div>
+          <h2>📋 방금 한 일</h2><div class="log" id="log"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="modal hidden" id="wifiBox"><div class="sheet" style="text-align:left">
+  <h2>카메라에 와이파이 넣기</h2>
+  <p class="lead">카메라를 USB 선으로 이 PC에 꽂고, 카메라가 쓸 와이파이를 적어요. 한 번만 하면 돼요. 이름과 암호는 카메라에만 보내고 여기에 저장하지 않아요.</p>
+  <div style="display:grid;gap:10px;margin:14px 0"><input id="wSsid" type="text" maxlength="32" autocomplete="off" placeholder="와이파이 이름" /><input id="wPw" type="password" maxlength="63" autocomplete="off" placeholder="와이파이 암호" style="font-family:inherit;font-size:1rem;padding:8px 12px;border-radius:12px;border:2px solid var(--line)" /></div>
+  <p class="err" id="wSay" role="status"></p>
+  <div class="row"><button class="btn" id="wGo">카메라 고르고 넣기</button><button class="btn ghost" id="wClose">닫기</button></div></div></div>
+
+<script src="js/protocol.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/dotmatrix.js"></script>
+<script src="js/transport.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/ai/tf.min.js"></script>
+<script src="js/ai/mobilenet_data.js"></script>
+<script src="js/ai/speech_data.js"></script>
+<script src="js/ai/gesture.js"></script>
+<script src="js/ai/ear.js"></script>
+<script src="js/ai/cam.js"></script>
+<script src="js/ai/camwifi.js"></script>
+<script src="js/ai/learner.js"></script>
+<script src="js/ailab.js"></script>
+</body>
+</html>
