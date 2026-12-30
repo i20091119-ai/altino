@@ -32,8 +32,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var ble: AltinoBle
     private lateinit var updater: AltinoUpdate
-    /** 카메라 권한을 기다리는 웹 요청(⑤ AI 주행 화면의 getUserMedia) */
-    private var pendingCam: PermissionRequest? = null
+    private lateinit var cam: AltinoCam
+    /** 카메라·마이크 권한을 기다리는 웹 요청(⑤ AI 주행·AI 연구실 화면의 getUserMedia) */
+    private var pendingMedia: PermissionRequest? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,15 +68,16 @@ class MainActivity : AppCompatActivity() {
         // 처리한다 → 확인 절차를 붙인 버튼이 실기에서 먹통이 된다. 앱은 자체 확인창
         // (js/ui.js)을 쓰지만, 혹시 남아 있는 기본 대화상자도 동작하도록 안전망으로 설정.
         web.webChromeClient = object : WebChromeClient() {
-            // ⑤ AI 주행: 웹(getUserMedia)이 카메라를 달라고 하면, 안드로이드 카메라 권한을 확인한 뒤 넘겨준다.
+            // 웹(getUserMedia)이 카메라(⑤ AI 주행)·마이크(AI 연구실)를 달라고 하면, 안드로이드 권한을 확인한 뒤 넘겨준다.
             override fun onPermissionRequest(request: PermissionRequest) {
-                val wantsCam = request.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
-                if (!wantsCam) { request.deny(); return }
-                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
-                    request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
-                } else {
-                    pendingCam = request
-                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.CAMERA), 2)
+                val want = request.resources.filter { MEDIA.containsKey(it) }
+                if (want.isEmpty()) { request.deny(); return }
+                val need = want.map { MEDIA.getValue(it) }.filter { ContextCompat.checkSelfPermission(this@MainActivity, it) != PackageManager.PERMISSION_GRANTED }
+                if (need.isEmpty()) request.grant(want.toTypedArray())
+                else {
+                    try { pendingMedia?.deny() } catch (_: Exception) {}
+                    pendingMedia = request
+                    ActivityCompat.requestPermissions(this@MainActivity, need.toTypedArray(), 2)
                 }
             }
         }
@@ -87,6 +89,10 @@ class MainActivity : AppCompatActivity() {
             { try { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (e: Exception) {} },
         )
         web.addJavascriptInterface(ble, "AltinoNative")
+
+        // AI 연구실: 무선(IP) 카메라 그림을 대신 받아 준다(WebView 는 다른 주소의 그림을 읽지 못하게 막는다).
+        cam = AltinoCam(applicationContext)
+        web.addJavascriptInterface(cam, "AltinoCam")
 
         // 앱 안 업데이트(홈 화면 '업데이트 확인' 버튼) — GitHub Releases 에서 최신 apk 를
         // 받아 덮어쓰기 설치. 태블릿마다 지우고 다시 까는 작업을 없애기 위함.
@@ -147,9 +153,10 @@ class MainActivity : AppCompatActivity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 2) {
-            val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            val req = pendingCam; pendingCam = null
-            try { if (ok) req?.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else req?.deny() } catch (_: Exception) {}
+            val req = pendingMedia; pendingMedia = null
+            // 허용된 것만 넘긴다(카메라만 허용하고 마이크는 거절할 수 있다)
+            val ok = req?.resources?.filter { r -> MEDIA[r]?.let { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED } ?: false } ?: emptyList()
+            try { if (ok.isNotEmpty()) req?.grant(ok.toTypedArray()) else req?.deny() } catch (_: Exception) {}
             return
         }
         if (requestCode != 1) return
@@ -160,7 +167,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    companion object {
+        private val MEDIA = mapOf(
+            PermissionRequest.RESOURCE_VIDEO_CAPTURE to Manifest.permission.CAMERA,
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE to Manifest.permission.RECORD_AUDIO,
+        )
+    }
+
     override fun onDestroy() {
+        try { cam.close() } catch (_: Exception) {}
         try { ble.disconnect() } catch (_: Exception) {}
         try { ble.release() } catch (_: Exception) {}   // 리시버 해제(누수·유령 복구 방지)
         web.destroy()

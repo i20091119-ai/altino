@@ -19,7 +19,7 @@ window.CampAI = (function () {
     tf.tidy(() => model.predict(tf.zeros([1, 224, 224, 3])).dataSync());   // 첫 추론이 느리므로 미리 한 번
   }
   function embed(video) {
-    if (!model || !video.videoWidth) return null;
+    if (!model || !(video.videoWidth || video.width)) return null;      // 비디오 말고 도화지(canvas)도 받는다 — AI 연구실
     const v = tf.tidy(() => {
       let img = tf.browser.fromPixels(video);
       const h = img.shape[0], w = img.shape[1], s = Math.min(h, w);
@@ -53,5 +53,5 @@ window.CampAI = (function () {
   const clear = (cls) => { if (cls) delete ex[cls]; else for (const c in ex) delete ex[c]; };
   const dump = () => { const o = {}; for (const c in ex) o[c] = ex[c].map(v => Array.from(v, x => Math.round(x * 1000) / 1000)); return o; };
   const restore = (o) => { clear(); for (const c in (o || {})) ex[c] = o[c].map(a => Float32Array.from(a)); };
-  return { load, add, predict, count, clear, dump, restore, get ready() { return !!model; } };
+  return { load, embed, add, predict, count, clear, dump, restore, get ready() { return !!model; } };
 })();

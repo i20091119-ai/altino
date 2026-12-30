@@ -23,11 +23,18 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
 
+    <!-- AI 연구실(ai.html): 음성 명령을 배우고 알아듣는다 (WebView getUserMedia) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- usesCleartextTraffic: 무선(IP) 카메라는 http 로만 그림을 준다. AltinoCam.kt 이 같은 와이파이 안의 사설 주소만 받는다. -->
     <!-- allowBackup=false: 이 앱의 SharedPreferences 에는 '이 태블릿이 짝지은 로봇 MAC'이
          들어 있다. 백업/복원이나 기기 간 이전으로 그 값이 따라가면, 새 태블릿이 남의
          로봇에 붙어 버린다(12대가 서로 엉킴). 복원할 값도 아니다. -->
     <application
         android:allowBackup="false"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
